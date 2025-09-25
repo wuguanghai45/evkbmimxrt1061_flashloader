@@ -4,6 +4,10 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
+
+#define _DEBUG
+#define DEBUG_UART
+
 #ifndef __BOOTLOADER_CONFIG_H__
 #define __BOOTLOADER_CONFIG_H__
 

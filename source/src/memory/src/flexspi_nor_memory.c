@@ -340,6 +340,7 @@ static status_t check_update_keyblob_info(void *config)
             if (!is_flexspi_nor_mem_erased(keyblob_addr, page_size))
             {
                 status = kStatusMemoryCumulativeWrite;
+                debug_printf("Error: is_flexspi_nor_mem_erased in check_update_keyblob_info returned status 0x%x\r\n", status);
                 break;
             }
 #endif
@@ -629,6 +630,7 @@ status_t flexspi_nor_mem_config(uint32_t *config)
                 else
                 {
                     status = kStatusMemoryCumulativeWrite;
+                    debug_printf("Error: is_flexspi_nor_mem_erased in flexspi_nor_mem_init returned status 0x%x\r\n", status);
                     hasError = true;
                     break;
                 }
@@ -894,6 +896,7 @@ status_t flexspi_nor_mem_flush(void)
         if (!is_flexspi_nor_mem_erased(s_flexspiNorContext.writeAddress, s_flexspiNorConfigBlock.pageSize))
         {
             s_flexspiNorContext.isAddingToBuffer = false;
+            debug_printf("Error: is_flexspi_nor_mem_erased in flexspi_nor_mem_flush returned status 0x%x\r\n", status);
             return kStatusMemoryCumulativeWrite;
         }
 #endif // BL_FEATURE_FLASH_CHECK_CUMULATIVE_WRITE
@@ -933,6 +936,7 @@ status_t flexspi_nor_mem_flush(void)
             if (!flexspi_nor_memory_check(s_flexspiNorContext.writeAddress, (uint8_t *)s_flexspiNorContext.buffer,
                                           s_flexspiNorConfigBlock.pageSize))
             {
+                debug_printf("Error: flexspi_nor_mem_flush in flexspi_nor_mem_flush\r\n");
                 return kStatus_FlexSPINOR_CommandFailure;
             }
         }
@@ -978,6 +982,7 @@ status_t flexspi_nor_mem_erase(uint32_t address, uint32_t length)
     {
         if (!is_flexspi_nor_mem_erased(alignedAddress, alignedLength))
         {
+            debug_printf("Error: is_flexspi_nor_mem_erased in flexspi_nor_mem_erase returned\r\n");
             return kStatus_FlexSPINOR_CommandFailure;
         }
     }
@@ -1031,6 +1036,7 @@ status_t flexspi_nor_mem_erase_all(void)
     {
         if (!is_flexspi_nor_mem_erased(startAddress, lengthInBytes))
         {
+            debug_printf("Error: is_flexspi_nor_mem_erased in flexspi_nor_mem_erase_all returned\r\n");
             return kStatus_FlexSPINOR_CommandFailure;
         }
     }
