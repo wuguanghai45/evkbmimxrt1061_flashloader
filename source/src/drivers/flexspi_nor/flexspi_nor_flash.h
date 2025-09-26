@@ -251,6 +251,9 @@ extern "C"
     status_t flexspi_nor_flash_read(
         uint32_t instance, flexspi_nor_config_t *config, uint32_t *dst, uint32_t start, uint32_t bytes);
 
+    //!@brief Send software reset with minimal FlexSPI communication
+    status_t flexspi_nor_flash_reset(uint32_t instance);
+
     //!@brief Write FlexSPI persistent content
     extern status_t flexspi_nor_write_persistent(const uint32_t data);
 
@@ -267,6 +270,10 @@ extern "C"
     status_t flexspi_nor_restore_spi_protocol(uint32_t instance,
                                               flexspi_nor_config_t *config,
                                               flash_run_context_t *run_ctx);
+
+    //!@brief Clear status register to 0
+    status_t flexspi_nor_clear_status_register(uint32_t instance,
+                                               flexspi_nor_config_t *config);
 
 #ifdef __cplusplus
 }

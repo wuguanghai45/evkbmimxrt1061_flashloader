@@ -1,0 +1,5 @@
+{
+    "files.associations": {
+        "flexspi_nor_flash.h": "c"
+    }
+}

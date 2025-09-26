@@ -579,7 +579,7 @@ static void bootloader_init(void)
 
 #if defined(DEBUG) && !defined(DEBUG_PRINT_DISABLE)
     standard_version_t version = g_bootloaderContext.propertyInterface->store->bootloaderVersion;
-    debug_printf("Bootloader version 2 %c%d.%d.%d\r\n", version.name, version.major, version.minor, version.bugfix);
+    debug_printf("Bootloader version 3 %c%d.%d.%d\r\n", version.name, version.major, version.minor, version.bugfix);
 #endif
 
     //    generate_key_blob_test();

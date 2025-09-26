@@ -12,6 +12,8 @@
 
 #include "bl_flexspi.h"
 #include "flexspi_nor_flash.h"
+// Declare SystemCoreClock provided by CMSIS system layer
+extern uint32_t SystemCoreClock;
 
 /******************************************************************************
  * Definitions
@@ -529,6 +531,7 @@ status_t flexspi_nor_write_enable(uint32_t instance,
     {
         if (config == NULL)
         {
+            debug_printf("Error: flexspi_nor_write_enable in flexspi_nor_flash.c config is NULL\r\n");
             break;
         }
 #if FLEXSPI_ENABLE_NO_CMD_MODE_SUPPORT
@@ -539,6 +542,7 @@ status_t flexspi_nor_write_enable(uint32_t instance,
             status = flexspi_nor_exit_no_cmd_mode(instance, config, isParallelMode, baseAddr);
             if (status != kStatus_Success)
             {
+                debug_printf("Error: flexspi_nor_write_enable after flexspi_nor_exit_no_cmd_mode in flexspi_nor_flash.c status %x\r\n", status);
                 break;
             }
         }
@@ -563,6 +567,7 @@ status_t flexspi_nor_write_enable(uint32_t instance,
 #endif
         if (status != kStatus_Success)
         {
+            debug_printf("Error: flexspi_nor_write_enable after flexspi_device_write_enable in flexspi_nor_flash.c status %x\r\n", status);
             break;
         }
 
@@ -3307,6 +3312,8 @@ status_t flexspi_nor_generate_config_block_adesto_octalflash(uint32_t instance,
 // See flexspi_nor_flash.h for more details.
 status_t flexspi_nor_get_config(uint32_t instance, flexspi_nor_config_t *config, serial_nor_config_option_t *option)
 {
+
+    debug_printf("info: flexspi_nor_get_config in flexspi_nor_flash.c\r\n");
     status_t status = kStatus_InvalidArgument;
 
     do
@@ -3328,6 +3335,7 @@ status_t flexspi_nor_get_config(uint32_t instance, flexspi_nor_config_t *config,
 
         if (option->option0.B.option_size > 0)
         {
+            debug_printf("info: flexspi_nor_get_config in flexspi_nor_flash.c option->option0.B.option_size > 0\r\n");
             // Switch to second pinmux group
             if (option->option1.B.pinmux_group == 1)
             {
@@ -3338,14 +3346,17 @@ status_t flexspi_nor_get_config(uint32_t instance, flexspi_nor_config_t *config,
             if (option->option1.B.drive_strength)
             {
 #if (defined(MIMXRT1189_cm33_SERIES) || defined(MIMXRT1187_cm33_SERIES))
+                debug_printf("info: flexspi_nor_get_config in flexspi_nor_flash.c option->option1.B.drive_strength > 0\r\n");
                 flexspi_update_padsetting(instance, &config->memConfig, option->option1.B.drive_strength);
 #else
+                debug_printf("info: flexspi_nor_get_config in flexspi_nor_flash.c option->option1.B.drive_strength > 0\r\n");
                 flexspi_update_padsetting(&config->memConfig, option->option1.B.drive_strength);
 #endif
             }
             // Enable parallel mode support
             if (option->option1.B.flash_connection)
             {
+                debug_printf("info: flexspi_nor_get_config in flexspi_nor_flash.c option->option1.B.flash_connection > 0\r\n");
                 uint32_t flashConnection = option->option1.B.flash_connection;
 
                 switch (flashConnection)
@@ -3369,6 +3380,7 @@ status_t flexspi_nor_get_config(uint32_t instance, flexspi_nor_config_t *config,
         {
             case kSerialNorCfgOption_DeviceType_ReadSFDP_SDR:
             case kSerialNorCfgOption_DeviceType_ReadSFDP_DDR:
+                debug_printf("info: flexspi_nor_get_config in flexspi_nor_flash.c option->option0.B.device_type > 0\r\n");
                 status = flexspi_nor_generate_config_block_using_sfdp(instance, config, option);
                 break;
 #if FLEXSPI_ENABLE_OCTAL_FLASH_SUPPORT
@@ -3398,6 +3410,7 @@ status_t flexspi_nor_get_config(uint32_t instance, flexspi_nor_config_t *config,
 
         if (status == kStatus_Success)
         {
+            debug_printf("info: flexspi_set_failsafe_setting in flexspi_nor_flash.c\r\n");
             flexspi_set_failsafe_setting(&config->memConfig);
             config->memConfig.serialClkFreq = option->option0.B.max_freq;
 
@@ -3524,6 +3537,40 @@ status_t flexspi_nor_flash_read(
 }
 #endif // #if (!BL_FEATURE_HAS_FLEXSPI_NOR_ROMAPI) || (!ROM_API_HAS_FLEXSPI_NOR_READ)
 
+status_t flexspi_nor_flash_reset(uint32_t instance)
+{
+    status_t status = kStatus_Success;
+    
+    // Minimal FlexSPI communication for reset
+    // Use single pad mode for maximum compatibility
+    flexspi_nor_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    
+    // Basic configuration for minimal communication
+    cfg.memConfig.tag = FLEXSPI_CFG_BLK_TAG;
+    cfg.memConfig.version = FLEXSPI_CFG_BLK_VERSION;
+    cfg.memConfig.csHoldTime = 3;
+    cfg.memConfig.csSetupTime = 3;
+    cfg.memConfig.serialClkFreq = kFlexSpiSerialClk_SafeFreq;
+    cfg.ipcmdSerialClkFreq = kFlexSpiSerialClk_SafeFreq;
+    cfg.memConfig.commandInterval = 10;
+    cfg.memConfig.sflashPadType = kSerialFlash_1Pad; // Use single pad for minimal communication
+    
+    // Initialize FlexSPI controller
+    status = flexspi_nor_flash_init(instance, &cfg);
+    if (status != kStatus_Success)
+    {
+        debug_printf("Error: flexspi_nor_flash_init failed with status 0x%x\r\n", status);
+        return status;
+    }
+    
+    // Clear cache for clean state
+    flexspi_clear_cache(instance);
+    
+    debug_printf("Info: flexspi_nor_flash_reset completed successfully\r\n");
+    return status;
+}
+
 status_t flexspi_nor_restore_spi_protocol(uint32_t instance, flexspi_nor_config_t *config, flash_run_context_t *run_ctx)
 {
     status_t status = kStatus_InvalidArgument;
@@ -3571,11 +3618,13 @@ status_t flexspi_nor_restore_spi_protocol(uint32_t instance, flexspi_nor_config_
                 lut_seq[0] = FLEXSPI_LUT_SEQ(CMD_SDR, pad, 0x06, STOP, FLEXSPI_1PAD, 0);
                 lut_seq[4] = FLEXSPI_LUT_SEQ(CMD_SDR, pad, 0xFF, STOP, FLEXSPI_1PAD, 0);
                 xfer.seqNum = 2;
+                debug_printf("info: flexspi_nor_restore_spi_protocol in flexspi_nor_flash.c kRestoreSequence_Send_06_FF\r\n");
                 break;
             case kRestoreSequence_Send_66_99:
                 lut_seq[0] = FLEXSPI_LUT_SEQ(CMD_SDR, pad, 0x66, STOP, FLEXSPI_1PAD, 0);
                 lut_seq[4] = FLEXSPI_LUT_SEQ(CMD_SDR, pad, 0x99, STOP, FLEXSPI_1PAD, 0);
                 xfer.seqNum = 2;
+                debug_printf("info: flexspi_nor_restore_spi_protocol in flexspi_nor_flash.c kRestoreSequence_Send_66_99\r\n");
                 break;
             case kRestoreSequence_Send_6699_9966:
                 lut_seq[0] = FLEXSPI_LUT_SEQ(cmd_inst, pad, 0x66, cmd_inst, pad, 0x99);
@@ -3584,6 +3633,7 @@ status_t flexspi_nor_restore_spi_protocol(uint32_t instance, flexspi_nor_config_
                 {
                     config->memConfig.controllerMiscOption |= FLEXSPI_BITMASK(kFlexSpiMiscOffset_DdrModeEnable);
                 }
+                debug_printf("info: flexspi_nor_restore_spi_protocol in flexspi_nor_flash.c kRestoreSequence_Send_6699_9966\r\n");
                 xfer.seqNum = 2;
                 break;
             default:
@@ -3608,11 +3658,102 @@ status_t flexspi_nor_restore_spi_protocol(uint32_t instance, flexspi_nor_config_
         flexspi_update_lut(instance, 1, &lut_seq[0], xfer.seqNum);
         status = flexspi_command_xfer(instance, &xfer);
 
+        debug_printf("info: flexspi_nor_restore_spi_protocol in flexspi_nor_flash.c status %x\r\n", status);
+
         // Delay several ms until device is restored to SPI protocol
         for (volatile uint32_t wait_cnt = SystemCoreClock / 1000; wait_cnt; wait_cnt--)
         {
             __NOP();
         }
+
+    } while (0);
+
+    return status;
+}
+
+//!@brief Clear status register to 0
+status_t flexspi_nor_clear_status_register(uint32_t instance,
+                                           flexspi_nor_config_t *config)
+{
+    status_t status = kStatus_Success;
+    flexspi_xfer_t xfer;
+    uint32_t lut_seq[4] = {0};
+    uint32_t status_data = 0; // Data to write to status register (0)
+    bool isParallelMode;
+    uint32_t baseAddr = 0;
+
+    // Get parallel mode setting from config
+    flexspi_mem_config_t *memCfg = (flexspi_mem_config_t *)config;
+    isParallelMode = flexspi_is_parallel_mode(memCfg);
+
+    do
+    {
+        // Exit no command mode if needed
+        if (config->needExitNoCmdMode)
+        {
+            status = flexspi_nor_exit_no_cmd_mode(instance, config, isParallelMode, baseAddr);
+            if (status != kStatus_Success)
+            {
+                debug_printf("Error: flexspi_nor_clear_status_register after flexspi_nor_exit_no_cmd_mode status %x\r\n", status);
+                break;
+            }
+        }
+
+        // Send write enable command before writing status register
+        status = flexspi_nor_write_enable(instance, config, isParallelMode, baseAddr);
+        if (status != kStatus_Success)
+        {
+            debug_printf("Error: flexspi_nor_clear_status_register after flexspi_nor_write_enable status %x\r\n", status);
+            break;
+        }
+
+        // Prepare LUT sequence for writing status register 1 with value 0
+        lut_seq[0] = FLEXSPI_LUT_SEQ(
+            CMD_SDR, FLEXSPI_1PAD, kSerialNorCmd_WriteStatusReg1, WRITE_SDR, FLEXSPI_1PAD, 0x01);
+        lut_seq[1] = FLEXSPI_LUT_SEQ(STOP, FLEXSPI_1PAD, 0, STOP, FLEXSPI_1PAD, 0);
+        lut_seq[2] = FLEXSPI_LUT_SEQ(STOP, FLEXSPI_1PAD, 0, STOP, FLEXSPI_1PAD, 0);
+        lut_seq[3] = FLEXSPI_LUT_SEQ(STOP, FLEXSPI_1PAD, 0, STOP, FLEXSPI_1PAD, 0);
+
+        // Update LUT table
+        flexspi_update_lut(instance, 0, lut_seq, 2);
+
+        // Prepare transfer for writing status register
+        xfer.baseAddress = baseAddr;
+        xfer.isParallelModeEnable = isParallelMode;
+        xfer.operation = kFlexSpiOperation_Write;
+        xfer.seqId = 0;
+        xfer.seqNum = 1;
+        xfer.txBuffer = &status_data;
+        xfer.txSize = 1;
+
+        // Execute the command
+        status = flexspi_command_xfer(instance, &xfer);
+        if (status != kStatus_Success)
+        {
+            debug_printf("Error: flexspi_nor_clear_status_register after flexspi_command_xfer status %x\r\n", status);
+            break;
+        }
+
+        // Wait for operation to complete
+        status = flexspi_nor_wait_busy(instance, config, isParallelMode, baseAddr);
+        if (status != kStatus_Success)
+        {
+            debug_printf("Error: flexspi_nor_clear_status_register after flexspi_nor_wait_busy status %x\r\n", status);
+            break;
+        }
+
+        // Restore no command mode if needed
+        if (config->needRestoreNoCmdMode)
+        {
+            status = flexspi_nor_restore_no_cmd_mode(instance, config, isParallelMode, baseAddr);
+            if (status != kStatus_Success)
+            {
+                debug_printf("Error: flexspi_nor_clear_status_register after flexspi_nor_restore_no_cmd_mode status %x\r\n", status);
+                break;
+            }
+        }
+
+        debug_printf("Info: flexspi_nor_clear_status_register completed successfully\r\n");
 
     } while (0);
 

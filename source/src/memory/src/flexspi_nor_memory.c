@@ -936,7 +936,6 @@ status_t flexspi_nor_mem_flush(void)
             if (!flexspi_nor_memory_check(s_flexspiNorContext.writeAddress, (uint8_t *)s_flexspiNorContext.buffer,
                                           s_flexspiNorConfigBlock.pageSize))
             {
-                debug_printf("Error: flexspi_nor_mem_flush in flexspi_nor_mem_flush\r\n");
                 return kStatus_FlexSPINOR_CommandFailure;
             }
         }
@@ -983,6 +982,8 @@ status_t flexspi_nor_mem_erase(uint32_t address, uint32_t length)
         if (!is_flexspi_nor_mem_erased(alignedAddress, alignedLength))
         {
             debug_printf("Error: is_flexspi_nor_mem_erased in flexspi_nor_mem_erase returned\r\n");
+            flexspi_nor_clear_status_register(FLEXSPI_NOR_INSTANCE, &s_flexspiNorConfigBlock);
+            
             return kStatus_FlexSPINOR_CommandFailure;
         }
     }
@@ -994,6 +995,8 @@ status_t flexspi_nor_mem_erase(uint32_t address, uint32_t length)
 // See flexspi_nor_memory.h for documentation on this function.
 status_t flexspi_nor_mem_erase_all(void)
 {
+    // Restore SPI protocol before erase operation
+
     status_t status = kStatus_Fail;
     // Check if QuadSPI is configured
     if (!is_flexspi_nor_configured())
@@ -1036,7 +1039,6 @@ status_t flexspi_nor_mem_erase_all(void)
     {
         if (!is_flexspi_nor_mem_erased(startAddress, lengthInBytes))
         {
-            debug_printf("Error: is_flexspi_nor_mem_erased in flexspi_nor_mem_erase_all returned\r\n");
             return kStatus_FlexSPINOR_CommandFailure;
         }
     }

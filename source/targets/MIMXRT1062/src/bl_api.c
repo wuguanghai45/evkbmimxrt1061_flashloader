@@ -102,6 +102,8 @@ status_t flexspi_nor_get_config(uint32_t instance, flexspi_nor_config_t *config,
 {
     status_t status = g_bootloaderTree->flexSpiNorDriver->get_config(instance, config, option);
 
+    debug_printf("Error: flexspi_nor_get_config returned status 0x%x\r\n", status);
+
     if (status == kStatus_Success)
     {
         if (config->memConfig.readSampleClkSrc == kFlexSPIReadSampleClk_LoopbackInternally)
